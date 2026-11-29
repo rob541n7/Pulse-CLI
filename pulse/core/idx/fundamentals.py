@@ -47,11 +47,26 @@ def latest_file() -> Path | None:
 
 
 def load_raw(path: Path | None = None) -> dict | None:
+    """Newest bundle; companies whose fundamentals failed in it fall back to older bundles."""
     path = path or latest_file()
     if path is None:
         return None
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        raw = json.load(f)
+    fund = raw.get("fundamentals") or {}
+    missing = {c for c, v in fund.items() if not v or v.get("error")}
+    for older in sorted(FUND_DIR.glob("pulse_idx_*.json"), reverse=True):
+        if not missing:
+            break
+        if older == path:
+            continue
+        with open(older, encoding="utf-8") as f:
+            prev = json.load(f).get("fundamentals") or {}
+        for c in list(missing):
+            if prev.get(c) and not prev[c].get("error"):
+                fund[c] = {**prev[c], "from_file": older.name}
+                missing.discard(c)
+    return raw
 
 
 def usd_idr() -> float:
