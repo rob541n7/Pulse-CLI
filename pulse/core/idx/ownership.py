@@ -1,6 +1,8 @@
 """Free float & shareholder concentration.
 
-Two public sources (both parsed from embedded page data, no auth needed):
+Preferred source: the official OJK-SRO bundle from transparency.idx.co.id (see
+transparency.py), which also flags controllers and affiliates. Fallback when no bundle
+exists yet: two public pages (both parsed from embedded page data, no auth needed):
 
 * ff.klinikpenyesalan.com  - status free float resmi BEI (Peraturan I-A/I-V),
   posisi laporan bulanan registrasi pemegang saham.
@@ -102,7 +104,16 @@ def fetch_ownership(timeout: int = 60) -> pd.DataFrame:
 
 
 def load_ownership(refresh: bool = False) -> pd.DataFrame:
-    """Load cached ownership data, fetching it first if missing or ``refresh``."""
+    """Ownership table: official transparency bundle if present, else the cached pages.
+
+    ``refresh`` re-downloads the fallback pages; it has no effect when a transparency
+    bundle is available (that one is refreshed by running the browser script).
+    """
+    from pulse.core.idx import transparency
+
+    tp = transparency.load()
+    if tp is not None:
+        return transparency.ownership_frame(tp)
     if refresh or not OWNERSHIP_FILE.exists():
         return fetch_ownership()
     return pd.read_csv(OWNERSHIP_FILE)

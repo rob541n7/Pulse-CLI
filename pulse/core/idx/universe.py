@@ -24,7 +24,7 @@ log = get_logger(__name__)
 
 UNIVERSE_FILE = UNIVERSE_DIR / "bigcap.json"
 SNAPSHOT_DIR = UNIVERSE_DIR / "snapshots"
-DELISTING_STATUS = {"Voluntary Delisting", "Force Delisting"}
+DELISTING_STATUS = {"Voluntary Delisting", "Force Delisting", "Forced Delisting"}
 
 
 @dataclass

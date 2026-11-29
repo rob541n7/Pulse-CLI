@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pulse.core.idx import DATA_DIR, brokerflow, factors, fundamentals, rules, swing
+from pulse.core.idx import DATA_DIR, brokerflow, factors, fundamentals, rules, swing, transparency
 from pulse.core.idx.benchmark import (
     NEW_METHOD_FROM,
     estimate_hsc,
@@ -81,8 +81,14 @@ def build_payload(params: swing.SwingParams | None = None) -> dict:
     bf = brokerflow.load(str(price_date)) or {}
     brokers = bf.get("brokers", {})
 
-    # Evaluasi resmi BEI yang lebih baru dari snapshot KSEI mengalahkan estimasi risiko HSC
-    hsc_cleared = load_hsc()[0] >= str(uni.get("ksei_snapshot") or "9999")
+    # Evaluasi resmi BEI yang lebih baru dari data kepemilikan mengalahkan estimasi risiko HSC
+    own_date = str(own["ksei_snapshot"].dropna().iloc[0]) if "ksei_snapshot" in own else None
+    hsc_cleared = load_hsc()[0] >= (own_date or "9999")
+    tp = transparency.load()
+    traded = set(summary.loc[summary.volume.fillna(0) > 0, "code"])
+    warns = transparency.warnings(tp, tickers, price_date, traded) if tp else {}
+    moves = transparency.movements(tp, tickers) if tp else {}
+    move_window = transparency.movement_window(tp) if tp else (None, None)
     rows = []
     for code in snap.index:
         r = snap.loc[code]
@@ -143,6 +149,11 @@ def build_payload(params: swing.SwingParams | None = None) -> dict:
                 "broker_buyers": b.get("buyers_20d") or [],
                 "broker_sellers": b.get("sellers_20d") or [],
                 **hr,
+                "ctrl_pct": _num(own["ctrl_pct"].get(code), 2) if "ctrl_pct" in own else None,
+                "ff_bei": _num(own["ff_bei"].get(code), 2),
+                "ff_ksei": _num(own["ff_ksei"].get(code), 2),
+                "warnings": warns.get(code, []),
+                "moves": moves.get(code, [])[:6],
                 "ara_next": _num(ara, 0),
                 "arb_next": _num(arb, 0),
                 "labels": labels,
@@ -199,6 +210,9 @@ def build_payload(params: swing.SwingParams | None = None) -> dict:
             "universe_as_of": uni["as_of"],
             "universe_rules": uni["rules"],
             "universe_hsc_dropped": hsc_dropped,
+            "ownership_date": own_date,
+            "tp_generated": (tp or {}).get("generated", "")[:10] or None,
+            "move_window": list(move_window),
             "market_ok": bool(ind["market_ok"].iloc[-1]),
             "exhsc": _num(bench.IHSG_exHSC.iloc[-1]),
             "exhsc_ma50": _num(bench.IHSG_exHSC.rolling(50).mean().iloc[-1]),

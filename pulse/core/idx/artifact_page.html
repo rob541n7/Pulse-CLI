@@ -50,6 +50,7 @@
 .pl #rbVariants tr.grp td { color: var(--muted); font-size: var(--cds-font-size-caption); padding-top: 10px; }
 .pl .hscflag { color: var(--amber); font-size: 11px; margin-left: 4px; cursor: help; }
 .pl .hscflag.hi { color: var(--bear); }
+.pl .warnflag { color: var(--bear); font-weight: 700; margin-left: 4px; cursor: help; }
 .pl #btTable th { cursor: pointer; user-select: none; }
 .pl #btTable th[aria-sort="ascending"]::after { content: " ▴"; }
 .pl #btTable th[aria-sort="descending"]::after { content: " ▾"; }
@@ -195,6 +196,16 @@
       </div>
     </section>
   </div>
+
+  <section class="card" id="kepemilikan">
+    <h2>Perubahan kepemilikan ≥1%</h2>
+    <p class="note">Data resmi KSEI/OJK-SRO via transparency.idx.co.id ·
+      <span data-source="market" data-field="move_start" data-row="0">—</span> →
+      <span data-source="market" data-field="move_end" data-row="0">—</span> · universe, minimal 1 poin persen</p>
+    <div class="box" style="max-height:24rem;overflow-y:auto"><table id="mvTable" data-source="moves" data-row-key="n">
+      <thead><tr><th data-field="code">Kode</th><th data-field="investor">Pemegang</th><th data-field="role">Status</th><th data-field="prev">Sebelum</th><th data-field="curr">Sesudah</th><th data-field="change">Perubahan</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
 
   <section class="card" id="keterbukaan">
     <h2>Keterbukaan informasi penting</h2>
@@ -428,6 +439,7 @@
       const tr = document.createElement("tr"); tr.dataset.key = r.code; if (r.code === state.sel) tr.className = "sel";
       const td = (text, c) => { const x = document.createElement("td"); x.textContent = text; if (c) x.className = c; tr.append(x); return x; };
       const c0 = td(r.code, "code");
+      if (r.warn_n) { const s = document.createElement("span"); s.className = "warnflag"; s.textContent = "⚠"; s.title = r.warn; c0.append(s); }
       if (r.hsc_risk === "mungkin" || r.hsc_risk === "tinggi") { const s = document.createElement("span"); s.className = "hscflag" + (r.hsc_risk === "tinggi" ? " hi" : ""); s.textContent = "▲HSC"; s.title = hscText(r); c0.append(s); }
       if (recent.has(r.code)) { const s = document.createElement("span"); s.className = "evdot"; s.textContent = "●"; s.title = "Ada pengumuman penting ≤14 hari"; c0.append(s); }
       const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name || ""; c0.append(nm);
@@ -479,7 +491,9 @@
     el.querySelector(".lv").replaceChildren(...[["Entry", "close", fmt(r.close), ""], ["Stop (2 ATR)", "stop", fmt(r.stop), "neg"],
       ["TP1 · 2R", "tp1", fmt(r.tp1), "pos"], ["TP2 · 3R", "tp2", fmt(r.tp2), "pos"], ["ARA besok", "ara_next", fmt(r.ara_next), ""], ["ARB besok", "arb_next", fmt(r.arb_next), "neg"],
       [r.hsc_risk === "bukan" ? "Status HSC" : "Risiko HSC (estimasi)", "hsc_risk", HSC_LABEL[r.hsc_risk] || "–", r.hsc_risk === "tinggi" ? "neg" : ""],
-      ["Pemegang ≥1% (KSEI)", "hsc_known", isNum(r.hsc_known) ? f1(r.hsc_known) + "% · " + r.hsc_holders + " pihak" : "–", ""]].map(([n, k, v, c]) => {
+      ["Pemegang ≥1% (KSEI)", "hsc_known", isNum(r.hsc_known) ? f1(r.hsc_known) + "% · " + r.hsc_holders + " pihak" : "–", ""],
+      ["Pengendali + afiliasi", "ctrl_pct", isNum(r.ctrl_pct) ? f1(r.ctrl_pct) + "%" : "–", ""],
+      ["Free float resmi", "ff_bei", isNum(r.ff_bei) ? f1(r.ff_bei) + "%" : "–", ""]].map(([n, k, v, c]) => {
       const d = document.createElement("div"); const a = document.createElement("div"); a.className = "n"; a.textContent = n;
       const b = document.createElement("div"); b.className = "v " + c; b.textContent = v; mark(b, k, r.code); d.append(a, b); return d; }));
     const fund = el.querySelector(".fund");
@@ -496,6 +510,20 @@
       fund.append(h, g);
       if (r.flags) { const fl = document.createElement("div"); fl.className = "flags";
         r.flags.split("; ").forEach((t) => { const c = document.createElement("span"); c.className = "chip bear"; c.textContent = t; fl.append(c); }); fund.append(fl); }
+    }
+    if (r.warn_n) {
+      const h = document.createElement("div"); h.className = "subh"; h.textContent = "Peringatan bursa";
+      const ul = document.createElement("ul"); ul.className = "ev";
+      r.warn.split("; ").forEach((t) => { const li = document.createElement("li"); const c = document.createElement("span"); c.className = "chip bear"; c.textContent = "⚠"; li.append(c, " " + t); ul.append(li); });
+      el.querySelector(".evs").append(h, ul);
+    }
+    const mv = (get("moves") || []).filter((m) => m.code === r.code).slice(0, 6);
+    if (mv.length) {
+      const h = document.createElement("div"); h.className = "subh"; h.textContent = "Perubahan kepemilikan ≥1%";
+      const ul = document.createElement("ul"); ul.className = "ev";
+      mv.forEach((m) => { const li = document.createElement("li"); const c = document.createElement("span"); c.className = cls(m.change); c.textContent = (m.change > 0 ? "+" : "") + f2(m.change) + " pp ";
+        li.append(c, `${m.investor}${m.role ? " (" + m.role + ")" : ""} · ${isNum(m.prev) ? f2(m.prev) + "%" : "baru"} → ${isNum(m.curr) ? f2(m.curr) + "%" : "keluar"}`); ul.append(li); });
+      el.querySelector(".evs").append(h, ul);
     }
     const evs = events.filter((e) => e.code === r.code).slice(0, 6);
     if (evs.length) {
@@ -613,6 +641,16 @@
       { name: "Strategi", values: q.map((r) => r.equity), color: col(0) }] });
   }
 
+  // ---------- perubahan kepemilikan ----------
+  function drawMoves() {
+    const tb = $("#mvTable tbody"); if (failed(tb, "moves")) return;
+    const rows = get("moves") || [];
+    const cell = (t, c) => { const td = document.createElement("td"); td.textContent = t; if (c) td.className = c; return td; };
+    tb.replaceChildren(...rows.slice(0, 25).map((m) => { const tr = document.createElement("tr"); tr.dataset.key = m.n;
+      tr.append(cell(m.code, "code"), cell(m.investor), cell(m.role || "–"), cell(isNum(m.prev) ? f2(m.prev) + "%" : "–"),
+        cell(isNum(m.curr) ? f2(m.curr) + "%" : "–"), cell((m.change > 0 ? "+" : "") + f2(m.change) + " pp", cls(m.change))); return tr; }));
+  }
+
   // ---------- uji ketahanan ----------
   function drawRobust() {
     const kp = $("#rbKpis"); if (failed(kp, "robust")) return;
@@ -652,7 +690,7 @@
   dash.onData(() => {
     legendColors();
     const screener = get("screener");
-    drawMarket(screener); drawPerf(); drawBench(); drawScreener(); drawRRG(); drawForeign(); drawEvents(); drawBacktest(); drawRobust();
+    drawMarket(screener); drawPerf(); drawBench(); drawScreener(); drawRRG(); drawForeign(); drawEvents(); drawBacktest(); drawRobust(); drawMoves();
   });
 
   const named = document.getElementById(location.hash.slice(1));

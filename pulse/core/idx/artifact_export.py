@@ -98,8 +98,16 @@ def _screener_row(r: dict) -> dict:
         "hsc_holders",
         "hsc_need",
         "hsc_risk",
+        "ctrl_pct",
+        "ff_bei",
+        "ff_ksei",
     ):
         row[k] = r.get(k)
+    w = r.get("warnings") or []
+    row["warn_n"] = len(w)
+    row["warn"] = "; ".join(
+        f"{x['date']} {x['label']}" + (f": {x['detail']}" if x.get("detail") else "") for x in w
+    )
     row["broker_buyers"] = ", ".join(
         x["code"] for x in r.get("broker_buyers") or [] if x.get("code")
     )
@@ -125,6 +133,9 @@ def build_datasets(data: dict) -> dict[str, tuple[list[dict], str, str]]:
             "hsc_weight": m["hsc_weight"],
             "hsc_weight_date": m.get("hsc_weight_date"),
             "hsc_locked_count": m.get("hsc_locked_count"),
+            "ownership_date": m.get("ownership_date"),
+            "move_start": (m.get("move_window") or [None, None])[0],
+            "move_end": (m.get("move_window") or [None, None])[1],
             "ihsg_new_from": m.get("ihsg_new_from"),
             "hsc_count": m["hsc_count"],
             "hsc_as_of": m["hsc_as_of"],
@@ -195,6 +206,11 @@ def build_datasets(data: dict) -> dict[str, tuple[list[dict], str, str]]:
         for d, q, e in zip(bt["dates"], bt["equity"], bt["exhsc"])
     ]
     bt_trades = [{"n": i, **t} for i, t in enumerate(bt["recent"])]
+    moves = sorted(
+        ({"code": r["code"], **m} for r in data["rows"] for m in (r.get("moves") or [])),
+        key=lambda x: -abs(x["change"]),
+    )
+    moves = [{"n": i, **m} for i, m in enumerate(moves[:40])]
     rb = data.get("robust") or {}
     robust = (
         [
@@ -267,6 +283,12 @@ def build_datasets(data: dict) -> dict[str, tuple[list[dict], str, str]]:
             "Ekuitas strategi vs IHSG versi baru (ex-HSC), basis 100, mingguan. " + src,
         ),
         "bt_trades": (bt_trades, "Trade backtest terakhir", "12 trade simulasi terakhir. " + src),
+        "moves": (
+            moves,
+            "Perubahan kepemilikan >=1%",
+            "Perubahan pemegang saham >=1% antar dua snapshot bulanan KSEI (transparency.idx.co.id), "
+            "universe, minimal 1 poin persen. " + src,
+        ),
         "robust": (
             robust,
             "Uji ketahanan backtest",

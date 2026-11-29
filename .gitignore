@@ -168,6 +168,7 @@ data/idx/Ringkasan Saham-*.json
 data/idx/history.csv.gz
 data/idx/pengumuman/
 data/ownership/
+data/transparency/
 data/fundamentals/
 data/brokerflow/
 charts/

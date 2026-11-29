@@ -31,7 +31,7 @@ import pandas as pd
 
 from pulse.core.idx import DATA_DIR
 from pulse.core.idx.hsc import load_hsc
-from pulse.core.idx.ownership import load_ownership
+from pulse.core.idx.ownership import OWNERSHIP_FILE, load_ownership
 from pulse.core.idx.prices import PriceDownloadError, fetch_panel
 from pulse.core.idx.summary import latest_summary
 from pulse.utils.logger import get_logger
@@ -110,9 +110,13 @@ def free_float() -> pd.Series:
     """Free float fraction per code; NaN for Papan Akselerasi (not in IHSG).
 
     Official IHSG free float ratio from the latest index evaluation where available,
-    else BEI free float, else KSEI.
+    else BEI free float, else KSEI. The fallback reads the frozen pre-November ownership
+    file (data/ownership/ownership.csv) so the historical ex-HSC estimate never moves
+    when newer ownership data arrives.
     """
-    own = load_ownership().set_index("code")
+    own = (pd.read_csv(OWNERSHIP_FILE) if OWNERSHIP_FILE.exists() else load_ownership()).set_index(
+        "code"
+    )
     ff = own["ff_bei"].fillna(own["ff_ksei"]) / 100
     if IHSG_CONSTITUENTS_FILE.exists():
         official = pd.read_csv(IHSG_CONSTITUENTS_FILE).set_index("code")["free_float_pct"] / 100

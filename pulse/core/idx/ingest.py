@@ -108,22 +108,33 @@ def apply_hsc(entries: list[dict]) -> dict:
 
 
 def ingest() -> str:
-    """Process the newest browser bundle; returns a short report (empty if nothing to do)."""
+    """Process the newest browser bundles; returns a short report (empty if nothing to do)."""
+    from pulse.core.idx import transparency
+
+    lines = []
+    tp_path = transparency.collect_bundle()
+    if tp_path is not None:
+        tp = transparency.load(tp_path)
+        dates = sorted({i["date"] for i in tp.get("investors") or []})
+        lines.append(
+            f"Bundel transparansi {tp_path.name}: {len(tp.get('companies') or [])} emiten, "
+            f"pemegang >=1% per {dates[-1] if dates else '-'}"
+        )
     path = _collect_bundle()
     if path is None:
-        return ""
+        return "\n".join(lines)
     with open(path, encoding="utf-8") as f:
         bundle = json.load(f)
     market = bundle.pop("market", None)
     if not market:
-        return ""
+        return "\n".join(lines)
     days = write_summaries(market.get("summaries") or {})
     ihsg = append_ihsg(market.get("ihsg") or {})
     hsc = apply_hsc(market.get("hsc") or [])
     # simpan bundel tanpa blok market agar tetap ringan saat dimuat dashboard
     path.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
 
-    lines = [f"Bundel IDX {path.name}:"]
+    lines.append(f"Bundel IDX {path.name}:")
     lines.append(f"  Ringkasan Saham baru: {', '.join(days) or '-'}")
     lines.append(f"  IHSG resmi baru: {', '.join(ihsg) or '-'}")
     if hsc["added"] or hsc["removed"]:

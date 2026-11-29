@@ -82,6 +82,8 @@ th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: v
 #rbVariants tr.grp td { color: var(--muted); font-size: 12px; padding-top: 10px; }
 .hscflag { color: var(--amber); font-size: 11px; cursor: help; margin-left: 3px; }
 .hscflag.hi { color: var(--bear); }
+.warnflag { color: var(--bear); font-size: 11px; cursor: help; margin-left: 3px; font-weight: 700; }
+#mvTable td, #mvTable th { padding: 5px 8px; }
 #btTrades th { cursor: pointer; user-select: none; }
 #btTrades th.sorted::after { content: " ▾"; }
 #btTrades th.sorted.asc::after { content: " ▴"; }
@@ -200,6 +202,12 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; line-height: 1.
       <div class="note">Rp miliar, universe big cap. Foreign Buy/Sell IDX (lembar) × harga penutupan.</div>
     </section>
   </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Perubahan Kepemilikan ≥1% <span class="hint" id="mvHint"></span></h2>
+    <div class="scroll" style="max-height:360px;overflow-y:auto"><table id="mvTable"></table></div>
+    <div class="note">Data resmi KSEI/OJK-SRO via transparency.idx.co.id: perubahan kepemilikan pemegang ≥1% antar dua snapshot bulanan, minimal 1 poin persen. Pengendali/Afiliasi sesuai laporan emiten.</div>
+  </section>
 
   <section class="card" style="margin-top:16px">
     <h2>Keterbukaan Informasi Penting <span class="hint" id="evHint"></span></h2>
@@ -433,7 +441,7 @@ function renderTable() {
     return (va > vb ? 1 : va < vb ? -1 : 0) * (state.asc ? 1 : -1);
   });
   $("#screener tbody").innerHTML = rows.map((r) => `<tr data-c="${r.code}" class="${r.code === state.sel ? "sel" : ""}">
-    <td class="code">${r.code}${recentEvents(r).length ? ` <span class="evdot" title="${esc(recentEvents(r).map((e) => e.date + " " + e.label).join("\n"))}">●</span>` : ""}${r.hsc_risk === "mungkin" || r.hsc_risk === "tinggi" ? `<span class="hscflag ${r.hsc_risk === "tinggi" ? "hi" : ""}" title="${esc(hscText(r))}">▲HSC</span>` : ""}<span class="nm">${esc(r.name)}</span></td>
+    <td class="code">${r.code}${recentEvents(r).length ? ` <span class="evdot" title="${esc(recentEvents(r).map((e) => e.date + " " + e.label).join("\n"))}">●</span>` : ""}${r.hsc_risk === "mungkin" || r.hsc_risk === "tinggi" ? `<span class="hscflag ${r.hsc_risk === "tinggi" ? "hi" : ""}" title="${esc(hscText(r))}">▲HSC</span>` : ""}${r.warnings?.length ? `<span class="warnflag" title="${esc(r.warnings.map((w) => w.date + " " + w.label + (w.detail ? ": " + w.detail : "")).join("\n"))}">⚠</span>` : ""}<span class="nm">${esc(r.name)}</span></td>
     <td><span class="chip ${SETUP_CLS[r.setup]}">${r.setup}</span></td>
     <td>${fmt(r.close)}</td><td class="${cls(r.chg1d)}">${pct(r.chg1d)}</td>
     <td class="${cls(r.rs4)}">${pct(r.rs4)}</td><td class="${cls(r.rs13)}">${pct(r.rs13)}</td>
@@ -482,6 +490,28 @@ function fundBlock(r) {
       ${cell(f.bank ? "–" : "OCF / laba", f.bank ? "" : x(f.ocf_ni, nf2), isNum(f.ocf_ni) && f.ocf_ni < 0.5 ? "neg" : "")}</div>
     ${f.flags?.length ? `<div class="flags">${f.flags.map((t) => `<span class="chip bear">${esc(t)}</span>`).join(" ")}</div>` : ""}`;
 }
+function warnBlock(r) {
+  if (!r.warnings?.length) return "";
+  return `<div class="sub-h">Peringatan bursa</div><ul class="events">${r.warnings.map((w) =>
+    `<li><span class="mut">${esc(w.date)}</span> <span class="chip bear">${esc(w.label)}</span>
+     ${w.url ? `<a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.detail || w.label)}</a>` : esc(w.detail)}</li>`).join("")}</ul>`;
+}
+function moveBlock(r) {
+  const head = `<div class="sub-h">Kepemilikan ≥1% <span class="mut">per ${esc(M.ownership_date || "–")}</span></div>
+    <div class="note" style="margin:0 0 6px">Pengendali + afiliasi ${isNum(r.ctrl_pct) ? nf1.format(r.ctrl_pct) + "%" : "–"} · free float resmi ${isNum(r.ff_bei) ? nf1.format(r.ff_bei) + "%" : "–"} · di luar pemegang ≥1% ${isNum(r.ff_ksei) ? nf1.format(r.ff_ksei) + "%" : "–"}</div>`;
+  if (!r.moves?.length) return head;
+  return head + `<ul class="events">${r.moves.map((m) => `<li><span class="${cls(m.change)}">${m.change > 0 ? "+" : ""}${nf2.format(m.change)} pp</span>
+    ${esc(m.investor)}${m.role ? ` <span class="chip accent">${esc(m.role)}</span>` : ""} <span class="mut">${isNum(m.prev) ? nf2.format(m.prev) + "%" : "baru"} → ${isNum(m.curr) ? nf2.format(m.curr) + "%" : "keluar"}</span></li>`).join("")}</ul>`;
+}
+function drawMoves() {
+  const [a, b] = M.move_window || [];
+  $("#mvHint").textContent = a ? `${a} → ${b}, universe` : "belum ada data transparansi";
+  const all = DATA.rows.flatMap((r) => (r.moves || []).map((m) => ({ code: r.code, ...m }))).sort((x, y) => Math.abs(y.change) - Math.abs(x.change)).slice(0, 25);
+  $("#mvTable").innerHTML = `<thead><tr><th>Kode</th><th>Pemegang</th><th>Status</th><th>Sebelum</th><th>Sesudah</th><th>Perubahan</th></tr></thead><tbody>` +
+    (all.map((m) => `<tr><td><b>${esc(m.code)}</b></td><td>${esc(m.investor)}</td><td>${esc(m.role || "–")}</td>
+      <td>${isNum(m.prev) ? nf2.format(m.prev) + "%" : "–"}</td><td>${isNum(m.curr) ? nf2.format(m.curr) + "%" : "–"}</td>
+      <td class="${cls(m.change)}">${m.change > 0 ? "+" : ""}${nf2.format(m.change)} pp</td></tr>`).join("") || '<tr><td colspan="6" class="mut">Tidak ada perubahan ≥1 pp.</td></tr>') + "</tbody>";
+}
 function eventBlock(r) {
   if (!r.events?.length) return "";
   return `<div class="sub-h">Keterbukaan informasi <span class="mut">45 hari</span></div><ul class="events">${r.events.map((e) =>
@@ -516,6 +546,8 @@ function selectRow(code) {
       <div><div class="n">${r.hsc_risk === "bukan" ? "Status HSC (resmi BEI " + esc(M.hsc_as_of) + ")" : "Risiko HSC (estimasi)"}</div><div class="v ${r.hsc_risk === "tinggi" ? "neg" : r.hsc_risk === "mungkin" ? "amber" : ""}" title="${esc(hscText(r))}">${esc(HSC_LABEL[r.hsc_risk] || "–")}</div></div>
       <div><div class="n">Pemegang ≥1% (KSEI)</div><div class="v">${isNum(r.hsc_known) ? nf1.format(r.hsc_known) + "% · " + r.hsc_holders + " pihak" : "–"}</div></div></div>
     ${fundBlock(r)}
+    ${warnBlock(r)}
+    ${moveBlock(r)}
     ${eventBlock(r)}
     <div class="note">RS 4w ${pct(r.rs4)} · RSI ${fmt(r.rsi)} · Vol 5d/50d ${fmt(r.vol_ratio, nf2)}× · ke high 55h ${pct(r.to_hh55)} · ATR ${fmt(r.atr_pct, nf1)}%
       ${isNum(r.nonreg_pct) && r.nonreg_pct > 20 ? `<br><b>Catatan:</b> ${nf1.format(r.nonreg_pct)}% nilai hari ini dari pasar nego.` : ""}
@@ -670,6 +702,7 @@ function renderCharts() {
 }
 drawForeign();
 drawEvents();
+drawMoves();
 drawBacktestStatic();
 $("#btTrades").addEventListener("click", (e) => {
   const k = e.target.closest("th")?.dataset.k; if (!k) return;
