@@ -7,6 +7,12 @@
  * the daily Ringkasan Saham, the official IHSG close and the official HSC page.
  * `python -m pulse.core.idx daily` picks the file up from your Downloads folder.
  *
+ * Run the same script on a https://transparency.idx.co.id tab as well: there
+ * `await pulseIdx.run()` saves pulse_tp_YYYYMMDD.json with the official OJK-SRO
+ * disclosure data (free float, holders >=1% with controller status, monthly ownership
+ * changes, UMA, special notation, suspensions). The browser blocks reading that site
+ * from an idx.co.id tab, hence the second tab.
+ *
  * Usage (Chrome):
  *   1. Open https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan/
  *   2. F12 -> Console, paste this whole file, Enter
@@ -180,6 +186,36 @@
     return out;
   }
 
+  // transparency.idx.co.id (OJK-SRO): data keterbukaan resmi, dijalankan di tab situs itu.
+  async function transparency(onProgress = console.log) {
+    const j = async (u) => (await getJSON(u)).data;
+    const pages = async (u, label, max = 1e9) => {
+      let out = [], off = 0, total = 1, extra = null;
+      while (off < total && off < max) {
+        const d = await j(`${u}${u.includes("?") ? "&" : "?"}limit=200&offset=${off}`);
+        total = d.total; out = out.concat(d.items || []); extra = extra || d; off += 200;
+        onProgress(`${label} ${Math.min(off, total)}/${total}`);
+        if (!(d.items || []).length) break;
+        await sleep(150);
+      }
+      return [out, extra];
+    };
+    const out = { source: "transparency.idx.co.id (OJK-SRO)", generated: new Date().toISOString() };
+    out.freshness = await j("/api/public/data-freshness");
+    [out.companies] = await pages("/api/public/companies?language=en-us", "emiten");
+    out.free_floats = (await j("/api/public/free-floats")).items;
+    const [inv, invMeta] = await pages("/api/public/investors", "pemegang >=1%");
+    out.investors = inv; out.investor_dates = invMeta?.dates;
+    const [mov, movMeta] = await pages("/api/public/ownership-movements?sort=change&order=desc", "perubahan kepemilikan");
+    out.movements = mov; out.movement_window = { start: movMeta?.startDate, end: movMeta?.endDate };
+    out.uma = (await getJSON("/api/public/unusual-market-activity")).Results;
+    out.notation = (await getJSON("/api/public/special-notation")).Results;
+    out.monitoring = (await getJSON("/api/public/special-monitoring-board")).Results;
+    [out.suspensions] = await pages("/api/v1/public/trading-suspensions", "suspensi", 600);
+    out.inspections = (await getJSON(`/api/public/transaction-inspections?year=${new Date().getFullYear()}&lang=id&start=0&length=9999`)).items;
+    return out;
+  }
+
   // Progres disimpan di localStorage per hari: kalau halaman reload, jalankan lagi dan proses lanjut.
   const storageKey = () => `pulse_idx_${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`;
 
@@ -205,18 +241,27 @@
   }
 
   async function run(codes = DEFAULT_TICKERS, opts = {}) {
+    const ymd = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+    const save = (data, name) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+      a.download = name;
+      a.click();
+    };
+    if (location.hostname === "transparency.idx.co.id") {
+      const tp = await transparency(opts.onProgress);
+      save(tp, `pulse_tp_${ymd}.json`);
+      return `Tersimpan: pulse_tp_${ymd}.json (${tp.companies.length} emiten, ${tp.investors.length} pemegang >=1%)`;
+    }
     const data = await collect(codes, opts);
     (opts.onProgress || console.log)("data pasar (Ringkasan Saham, IHSG, HSC)");
     data.market = await market(opts.marketDays);
-    const name = `pulse_idx_${new Date().toISOString().slice(0, 10).replaceAll("-", "")}.json`;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-    a.download = name;
-    a.click();
+    const name = `pulse_idx_${ymd}.json`;
+    save(data, name);
     try { localStorage.removeItem(storageKey()); } catch (e) { /* abaikan */ }
     return `Tersimpan: ${name} (${codes.length} saham)`;
   }
 
-  window.pulseIdx = { collect, run, market, fundamentals, announcements, DEFAULT_TICKERS };
+  window.pulseIdx = { collect, run, market, transparency, fundamentals, announcements, DEFAULT_TICKERS };
   return "pulseIdx siap. Jalankan: await pulseIdx.run()";
 })();
