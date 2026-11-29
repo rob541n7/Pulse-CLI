@@ -45,6 +45,8 @@ IHSG_OFFICIAL_FILE = DATA_DIR / "idx" / "ihsg_official.csv"
 # Konstituen IHSG + rasio free float resmi dari pengumuman evaluasi indeks BEI
 # (Peng-00204/BEI.POP/10-2026, lampiran 9); kolom: code,free_float_pct,index_shares
 IHSG_CONSTITUENTS_FILE = DATA_DIR / "idx" / "ihsg_constituents.csv"
+# Free float yang dibekukan untuk estimasi ex-HSC sebelum 2 Nov 2026 (NaN = Papan Akselerasi)
+BENCHMARK_FF_FILE = DATA_DIR / "idx" / "benchmark_ff.csv"
 MAX_DAILY_MOVE = 0.35  # batas ARA/ARB; lebih dari ini dianggap data rusak
 IHSG_CAP = 0.09  # bobot maksimum per saham di IHSG
 NEW_METHOD_FROM = pd.Timestamp("2026-11-02")  # IHSG resmi tanpa HSC (Peng-00201/BEI.POP/10-2026)
@@ -109,11 +111,13 @@ def official_ihsg() -> pd.Series:
 def free_float() -> pd.Series:
     """Free float fraction per code; NaN for Papan Akselerasi (not in IHSG).
 
-    Official IHSG free float ratio from the latest index evaluation where available,
-    else BEI free float, else KSEI. The fallback reads the frozen pre-November ownership
-    file (data/ownership/ownership.csv) so the historical ex-HSC estimate never moves
-    when newer ownership data arrives.
+    Frozen table (data/idx/benchmark_ff.csv) when present, so the historical ex-HSC
+    estimate is identical on every install and never moves with newer ownership data.
+    Otherwise: official IHSG ratio from the index evaluation, else BEI, else KSEI free
+    float from the pre-November ownership file.
     """
+    if BENCHMARK_FF_FILE.exists():
+        return pd.read_csv(BENCHMARK_FF_FILE).set_index("code")["ff"]
     own = (pd.read_csv(OWNERSHIP_FILE) if OWNERSHIP_FILE.exists() else load_ownership()).set_index(
         "code"
     )

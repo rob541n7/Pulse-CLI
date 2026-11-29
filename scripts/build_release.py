@@ -16,15 +16,18 @@ REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "pulse" / "core" / "idx"
 MODULES = [
     "__init__", "__main__", "benchmark", "dashboard", "factors", "fundamentals", "hsc",
-    "ingest", "ownership", "prices", "rules", "summary", "swing", "universe",
+    "ingest", "ownership", "prices", "rules", "summary", "swing", "transparency", "universe",
 ]  # fmt: skip
 DATA_FILES = [
     "hsc.json",
     "idx/ihsg_constituents.csv",
     "idx/ihsg_official.csv",
+    "idx/benchmark_ff.csv",
     "universe/bigcap.json",
 ]
-EMPTY_DIRS = ["cache/prices", "fundamentals", "idx", "ownership", "reports", "universe/snapshots"]
+EMPTY_DIRS = [
+    "cache/prices", "fundamentals", "idx", "ownership", "reports", "transparency", "universe/snapshots",
+]  # fmt: skip
 
 LOG_PY = '''"""Simple logging for Pulse Swing."""
 import logging
