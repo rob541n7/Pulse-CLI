@@ -56,11 +56,11 @@
   ];
   const NOISE = /registrasi pemegang efek|aktivitas eksplorasi|rencana penyampaian|laporan tahunan|keberlanjutan|esg|public expose|kurs konversi|pengalihan kembali saham/i;
   const DEFAULT_TICKERS = [
-    "BBCA", "BBRI", "BMRI", "TLKM", "ASII", "BBNI", "TPIA", "BRPT", "UNTR", "AADI", "EMAS", "ADRO", "ICBP", "ANTM",
-    "INDF", "UNVR", "BRMS", "MDKA", "BUMI", "ISAT", "CUAN", "CPIN", "IMPC", "AMRT", "TAPG", "PTBA", "INCO", "INKP",
-    "MEDC", "KLBF", "CMRY", "MBMA", "PGAS", "GGRM", "EXCL", "ITMG", "AKRA", "GOTO", "TINS", "ENRG", "PTRO", "ARCI",
-    "TOWR", "JSMR", "JPFA", "INTP", "AALI", "MIKA", "EMTK", "MGLV", "CBDK", "DSNG", "MAPA", "AUTO", "PWON", "CARE",
-    "BBTN", "BFIN", "BNBR", "PACK", "SINI", "CTRA", "BSDE", "BUKA", "SIDO", "LSIP", "BUVA", "INDY", "HRUM", "SMSM",
+    "BBCA", "BBRI", "BMRI", "ASII", "TLKM", "BBNI", "TPIA", "UNTR", "ICBP", "AADI", "ADRO", "EMAS", "BRPT", "ANTM",
+    "INDF", "UNVR", "BUMI", "MDKA", "ISAT", "AMRT", "BRMS", "CUAN", "MBMA", "IMPC", "PGAS", "INCO", "CPIN", "PTBA",
+    "KLBF", "TAPG", "GGRM", "INKP", "CMRY", "EXCL", "MEDC", "GOTO", "ITMG", "ENRG", "AKRA", "PTRO", "TINS", "TOWR",
+    "INTP", "MIKA", "JSMR", "AALI", "MAPA", "EMTK", "JPFA", "PWON", "BBTN", "MGLV", "BNBR", "SINI", "BFIN", "PACK",
+    "BUKA", "DEWA", "LSIP", "SMGR", "RAJA", "BUVA", "SCMA", "HRUM", "ESSA", "BSDE", "INDY", "CTRA", "ERAA", "PKPK",
   ];
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
